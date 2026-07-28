@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#667eea">
+<title>Bendahara Sekolah</title>
+<link rel="manifest" href="manifest.json">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<style>
+  *{margin:0; padding:0; box-sizing:border-box; font-family:'Segoe UI', sans-serif;}
+  body{min-height:100vh; padding:15px; background:linear-gradient(135deg,#A1C4FD 0%,#C2E9FB 100%);}
+.container{max-width:900px; margin:auto;}
+.header{text-align:center; color:#333; margin-bottom:15px; background:rgba(255,255,255,0.9); padding:15px; border-radius:20px;}
+.card{background:white; border-radius:20px; padding:15px; margin-bottom:15px; box-shadow:0 8px 25px rgba(0,0,0,0.15); overflow-x:auto;}
+.dashboard{display:grid; grid-template-columns:repeat(3,1fr); gap:10px;}
+.box{padding:15px; border-radius:15px; color:white; text-align:center;}
+.masuk{background:linear-gradient(45deg,#48bb78,#38a169);}.keluar{background:linear-gradient(45deg,#f56565,#e53e3e);}.saldo{background:linear-gradient(45deg,#4299e1,#3182ce);}
+.menu{display:grid; grid-template-columns:repeat(4,1fr); gap:10px;}
+.menu-btn{background:#fff; border:2px solid #e2e8f0; padding:15px 10px; border-radius:15px; text-align:center; cursor:pointer; font-size:12px;}
+.menu-btn.active{background:#667eea; color:white;}
+input, select, button{width:100%; padding:12px; margin:6px 0; border-radius:12px; border:2px solid #ddd; font-size:16px;}
+ button{background:#667eea; color:white; border:none; font-weight:bold; cursor:pointer;}
+.btn-wa{background:#25D366;}.btn-edit{background:#ed8936; width:auto; padding:6px 10px; font-size:12px; margin-right:5px;}
+.btn-hapus{background:#e53e3e; width:auto; padding:6px 10px; font-size:12px;}
+.btn-pdf{background:#e53e3e;}
+.item{display:flex; justify-content:space-between; align-items:center; padding:12px; border-radius:12px; margin:5px 0; background:#f7fafc; flex-wrap:wrap;}
+img.bukti{max-width:80px; border-radius:8px; margin-top:5px;}
+.tabel{width:100%; border-collapse:collapse; font-size:12px;}
+.tabel th,.tabel td{border:1px solid #ddd; padding:8px; text-align:left;}
+.tabel th{background:#667eea; color:white; position:sticky; top:0;}
+.lunas{color:green; font-weight:bold;}.belum{color:red;}
+</style>
+</head>
+<body>
+
+<div class="container">
+  <div class="header">
+    <h1 id="judulSekolah">📒 Bendahara Sekolah</h1>
+    <p id="judulKelas"></p>
+    <p><b>Tahun Ajaran:</b> Juli 2026 - Juni 2027</p>
+  </div>
+
+  <div class="card" id="settingAwal">
+    <h3>⚙️ Setting Awal</h3>
+    <input id="namaSekolah" placeholder="Nama Sekolah">
+    <input id="namaKelas" placeholder="Kelas">
+    <button onclick="simpanSetting()">Simpan 💾</button>
+  </div>
+
+  <div id="app" style="display:none">
+    <div class="dashboard card">
+      <div class="box masuk"><h4>UANG MASUK</h4><h2 id="totalMasuk">Rp 0</h2></div>
+      <div class="box keluar"><h4>UANG KELUAR</h4><h2 id="totalKeluar">Rp 0</h2></div>
+      <div class="box saldo"><h4>SALDO</h4><h2 id="saldo">Rp 0</h2></div>
+    </div>
+
+    <div class="menu card">
+      <div class="menu-btn active" onclick="bukaMenu('dashboard', this)"><span>📊</span><br>Dashboard</div>
+      <div class="menu-btn" onclick="bukaMenu('siswa', this)"><span>👨‍🎓</span><br>Siswa</div>
+      <div class="menu-btn" onclick="bukaMenu('jenis', this)"><span>🏷️</span><br>Jenis Kas</div>
+      <div class="menu-btn" onclick="bukaMenu('bayar', this)"><span>💰</span><br>Input Bayar</div>
+      <div class="menu-btn" onclick="bukaMenu('keluar', this)"><span>📤</span><br>Pengeluaran</div>
+      <div class="menu-btn" onclick="bukaMenu('rekap', this)"><span>📈</span><br>Rekap Tahunan</div>
+      <div class="menu-btn" onclick="bukaMenu('rekapSemua', this)"><span>📋</span><br>Rekap Semua</div>
+    </div>
+
+    <div id="menu-dashboard" class="card"><h3>📊 Ringkasan</h3><div id="rekapSingkat"></div></div>
+    <div id="menu-siswa" class="card" style="display:none"><h3>👨‍🎓 Data Siswa</h3><input id="namaSiswa" placeholder="Nama Siswa Baru"><button onclick="tambahSiswa()">+ Tambah Siswa</button><div id="daftarSiswa"></div></div>
+    <div id="menu-jenis" class="card" style="display:none"><h3>🏷️ Jenis Kas</h3><input id="namaJenis" placeholder="Nama Kas"><input id="nominalJenis" type="number" placeholder="Nominal"><button onclick="tambahJenis()">+ Tambah Jenis</button><div id="daftarJenis"></div></div>
+    <div id="menu-bayar" class="card" style="display:none"><h3>💰 Input Pembayaran</h3><select id="pilihSiswa"></select><select id="pilihJenis"></select><input id="tglBayar" type="date"><select id="metodeBayar"><option value="Cash 💵">Cash 💵</option><option value="Transfer Bank 🏦">Transfer Bank 🏦</option><option value="E-wallet 📱">E-wallet 📱</option></select><input id="buktiBayar" type="file" accept="image/*"><button onclick="catatBayar()">Catat Pembayaran</button><h4>Riwayat</h4><div id="riwayatBayar"></div></div>
+    <div id="menu-keluar" class="card" style="display:none"><h3>📤 Catat Pengeluaran</h3><input id="ketKeluar" placeholder="Jenis Pengeluaran"><input id="jmlKeluar" type="number" placeholder="Jumlah"><input id="tglKeluar" type="date"><input id="buktiKeluar" type="file" accept="image/*"><button onclick="tambahKeluar()">Simpan Pengeluaran</button><h4>Riwayat</h4><div id="daftarKeluar"></div></div>
+    <div id="menu-rekap" class="card" style="display:none"><h3>📈 Rekap Tahun Ajaran 2026/2027</h3><button class="btn-pdf" onclick="exportRekapPDF()">📑 Export Ceklis ke PDF</button><button class="btn-wa" onclick="shareRekapWA()">📲 Kirim Ceklis via WA</button><div id="tabelRekap"></div></div>
+
+    <div id="menu-rekapSemua" class="card" style="display:none">
+      <h3>📋 Rekap Semua Pembayaran</h3>
+      <button class="btn-pdf" onclick="exportRekapSemuaPDF()">📑 Export Semua ke PDF</button>
+      <button class="btn-wa" onclick="shareRekapSemuaWA()">📲 Kirim Rekap via WA</button>
+      <div id="tabelRekapSemua"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+let db = JSON.parse(localStorage.getItem('bendaharaSekolahPWA')) || {sekolah:'', kelas:'', jenis:[], siswa:[], bayar:[], keluar:[]};
+const NAMA_BULAN = ['Jul','Ags','Sep','Okt','Nov','Des','Jan','Feb','Mar','Apr','Mei','Jun'];
+const TAHUN_AJARAN = [2026,2026,2026,2026,2026,2026,2027,2027,2027,2027,2027,2027];
+
+function simpan(){localStorage.setItem('bendaharaSekolahPWA', JSON.stringify(db)); render();}
+function simpanSetting(){
+  db.sekolah=document.getElementById('namaSekolah').value;
+  db.kelas=document.getElementById('namaKelas').value;
+  if(!db.sekolah||!db.kelas) return alert('Isi dulu ya Bu!');
+  document.getElementById('settingAwal').style.display='none';
+  document.getElementById('app').style.display='block';
+  document.getElementById('judulSekolah').innerText='🏫 '+db.sekolah;
+  document.getElementById('judulKelas').innerText='Kelas '+db.kelas;
+  simpan();
+}
+function bukaMenu(menu, el){
+  document.querySelectorAll('.menu-btn').forEach(b=>b.classList.remove('active'));
+  el.classList.add('active');
+  document.querySelectorAll('[id^=menu-]').forEach(m=>m.style.display='none');
+  document.getElementById('menu-'+menu).style.display='block';
+  if(menu=='rekap') renderTabelRekap();
+  if(menu=='rekapSemua') renderTabelRekapSemua();
+}
+function editJenis(i){let n=prompt('Edit Nama:', db.jenis[i].nama); let nom=prompt('Edit Nominal:', db.jenis[i].nominal); if(n&&nom){db.jenis[i]={nama:n, nominal:parseInt(nom)}; simpan();}}
+function hapusJenis(i){if(confirm('Hapus?')){db.jenis.splice(i,1); simpan();}}
+function hapusSiswa(i){if(confirm('Hapus?')){let nama=db.siswa[i].nama; db.siswa.splice(i,1); db.bayar=db.bayar.filter(b=>b.siswa!=nama); simpan();}}
+function hapusBayar(i){if(confirm('Hapus?')){db.bayar.splice(i,1); simpan();}}
+function hapusKeluar(i){if(confirm('Hapus?')){db.keluar.splice(i,1); simpan();}}
+function tambahJenis(){let n=document.getElementById('namaJenis').value, nom=document.getElementById('nominalJenis').value; if(!n) return; db.jenis.push({nama:n, nominal:parseInt(nom)||0}); document.getElementById('namaJenis').value=''; document.getElementById('nominalJenis').value=''; simpan();}
+function tambahSiswa(){let n=document.getElementById('namaSiswa').value; if(!n) return; db.siswa.push({nama:n}); document.getElementById('namaSiswa').value=''; simpan();}
+function fileToBase64(file, cb){let reader=new FileReader(); reader.onload=()=>cb(reader.result); reader.readAsDataURL(file);}
+function catatBayar(){
+  let s=document.getElementById('pilihSiswa').value; let j=document.getElementById('pilihJenis').value;
+  let t=document.getElementById('tglBayar').value; let m=document.getElementById('metodeBayar').value;
+  let f=document.getElementById('buktiBayar').files[0]; if(!s||!j||!t) return alert('Lengkapi!');
+  let nominal=db.jenis.find(x=>x.nama==j).nominal;
+  let simpanData = (bukti='')=>{db.bayar.push({siswa:s, jenis:j, nominal, tgl:t, metode:m, bukti}); document.getElementById('buktiBayar').value=''; simpan(); alert('Tercatat! ✅');}
+  f? fileToBase64(f, simpanData) : simpanData();
+}
+function tambahKeluar(){
+  let k=document.getElementById('ketKeluar').value, j=document.getElementById('jmlKeluar').value, t=document.getElementById('tglKeluar').value;
+  let f=document.getElementById('buktiKeluar').files[0]; if(!k||!j||!t) return alert('Lengkapi!');
+  let simpanData = (bukti='')=>{db.keluar.push({ket:k, jumlah:parseInt(j), tgl:t, bukti}); document.getElementById('ketKeluar').value=''; document.getElementById('jmlKeluar').value=''; document.getElementById('buktiKeluar').value=''; simpan(); alert('Tercatat! ✅');}
+  f? fileToBase64(f, simpanData) : simpanData();
+}
+
+function renderTabelRekap(){
+  let html = '<table class="tabel"><thead><tr><th>Nama Siswa</th>';
+  NAMA_BULAN.forEach(b=>{html += `<th>${b}</th>`});
+  html += '</tr></thead><tbody>';
+  db.siswa.forEach(siswa=>{
+    html += `<tr><td>👶 ${siswa.nama}</td>`;
+    NAMA_BULAN.forEach((bln, index)=>{
+      let tahun = TAHUN_AJARAN[index];
+      let bulanAngka = (index+7) % 12; if(bulanAngka==0) bulanAngka=12;
+      let bulanStr = String(bulanAngka).padStart(2,'0');
+      let keyBulan = `${tahun}-${bulanStr}`;
+      let sudahBayar = db.bayar.find(b => b.siswa==siswa.nama && b.tgl.startsWith(keyBulan));
+      html += sudahBayar? `<td class="lunas">✅</td>` : `<td class="belum">-</td>`;
+    });
+    html += '</tr>';
+  });
+  html += '</tbody></table>';
+  document.getElementById('tabelRekap').innerHTML = html || '<p>Belum ada data siswa</p>';
+}
+
+function renderTabelRekapSemua(){
+  let html = '<table class="tabel"><thead><tr><th>No</th><th>Nama Siswa</th><th>Jenis Kas</th><th>Tanggal</th><th>Metode</th><th>Jumlah</th></tr></thead><tbody>';
+  let total = 0;
+  db.bayar.forEach((b,i)=>{
+    total += b.nominal;
+    html += `<tr>
+      <td>${i+1}</td>
+      <td>👶 ${b.siswa}</td>
+      <td>${b.jenis}</td>
+      <td>${b.tgl}</td>
+      <td>${b.metode}</td>
+      <td>Rp ${b.nominal.toLocaleString('id-ID')}</td>
+    </tr>`;
+  });
+  html += `<tr style="font-weight:bold; background:#e2e8f0"><td colspan="5">TOTAL PEMASUKAN</td><td>Rp ${total.toLocaleString('id-ID')}</td></tr>`;
+  html += '</tbody></table>';
+  document.getElementById('tabelRekapSemua').innerHTML = html || '<p>Belum ada data pembayaran</p>';
+}
+
+function exportRekapPDF(){
+  const { jsPDF } = window.jspdf; let doc = new jsPDF('l','mm','a4');
+  doc.text(`REKAP CEKLIS ${db.sekolah} - Kelas ${db.kelas}`, 14, 15); let y = 30;
+  doc.text('Nama Siswa', 14, y); NAMA_BULAN.forEach((b,i)=>{doc.text(b, 60 + i*17, y);}); y+=6;
+  db.siswa.forEach(siswa=>{ doc.text(siswa.nama, 14, y); NAMA_BULAN.forEach((bln, index)=>{
+    let tahun = TAHUN_AJARAN[index]; let bulanAngka = (index+7) % 12; if(bulanAngka==0) bulanAngka=12;
+    let bulanStr = String(bulanAngka).padStart(2,'0'); let keyBulan = `${tahun}-${bulanStr}`;
+    let sudahBayar = db.bayar.find(b => b.siswa==siswa.nama && b.tgl.startsWith(keyBulan));
+    doc.text(sudahBayar? 'V' : '-', 60 + index*17, y); }); y+=6; if(y>190){doc.addPage(); y=20;} });
+  doc.save(`Rekap_Ceklis_${db.kelas}.pdf`);
+}
+
+function exportRekapSemuaPDF(){
+  const { jsPDF } = window.jspdf; let doc = new jsPDF('p','mm','a4');
+  doc.text(`REKAP SEMUA PEMBAYARAN`, 14, 15);
+  doc.text(`${db.sekolah} - Kelas ${db.kelas}`, 14, 22); let y = 30;
+  doc.text('No Nama Siswa Jenis Tanggal Jumlah', 14, y); y+=6;
+  db.bayar.forEach((b,i)=>{
+    doc.text(`${i+1}. ${b.siswa} - ${b.jenis} - ${b.tgl} - Rp${b.nominal.toLocaleString('id-ID')}`, 14, y);
+    y+=7; if(y>280){doc.addPage(); y=20;}
+  });
+  doc.save(`Rekap_Semua_${db.kelas}.pdf`);
+  alert('PDF Rekap Semua berhasil dibuat! 🎉');
+}
+
+function shareRekapWA(){
+  exportRekapPDF(); let pesan = `Rekap Ceklis Kelas ${db.kelas} %0A${db.sekolah} %0ASilahkan dicek ya.`;
+  window.open(`https://wa.me/?text=${pesan}`,'_blank');
+}
+
+function shareRekapSemuaWA(){
+  let total = db.bayar.reduce((a,b)=>a+b.nominal,0);
+  let pesan = `*REKAP PEMBAYARAN KELAS ${db.kelas}* %0A${db.sekolah} %0A%0A`;
+  db.bayar.forEach((b,i)=>{
+    pesan += `${i+1}. ${b.siswa} - ${b.jenis} - Rp${b.nominal.toLocaleString('id-ID')} - ${b.tgl} %0A`;
+  });
+  pesan += `%0A*TOTAL: Rp${total.toLocaleString('id-ID')}*`;
+  window.open(`https://wa.me/?text=${pesan}`,'_blank');
+}
+
+function render(){
+  if(db.sekolah){document.getElementById('settingAwal').style.display='none'; document.getElementById('app').style.display='block'; document.getElementById('judulSekolah').innerText='🏫 '+db.sekolah; document.getElementById('judulKelas').innerText='Kelas '+db.kelas;}
+  let masuk=db.bayar.reduce((a,b)=>a+b.nominal,0); let keluar=db.keluar.reduce((a,b)=>a+b.jumlah,0);
+  document.getElementById('totalMasuk').innerText='Rp '+masuk.toLocaleString('id-ID');
+  document.getElementById('totalKeluar').innerText='Rp '+keluar.toLocaleString('id-ID');
+  document.getElementById('saldo').innerText='Rp '+(masuk-keluar).toLocaleString('id-ID');
+  document.getElementById('daftarJenis').innerHTML=db.jenis.map((j,i)=>`<div class="item">🏷️ ${j.nama} - Rp${j.nominal.toLocaleString('id-ID')} <div><button class="btn-edit" onclick="editJenis(${i})">✏️</button><button class="btn-hapus" onclick="hapusJenis(${i})">🗑️</button></div></div>`).join('');
+  document.getElementById('pilihJenis').innerHTML=db.jenis.map(j=>`<option>${j.nama}</option>`).join('');
+  document.getElementById('daftarSiswa').innerHTML=db.siswa.map((s,i)=>`<div class="item">👶 ${s.nama} <button class="btn-hapus" onclick="hapusSiswa(${i})">🗑️</button></div>`).join('');
+  document.getElementById('pilihSiswa').innerHTML=db.siswa.map(s=>`<option>${s.nama}</option>`).join('');
+  document.getElementById('riwayatBayar').innerHTML=db.bayar.map((b,i)=>`<div class="item">✅ ${b.siswa} - ${b.jenis} - ${b.metode} ${b.bukti?`<img src="${b.bukti}" class="bukti">`:''} <button class="btn-hapus" onclick="hapusBayar(${i})">🗑️</button></div>`).join('');
+  document.getElementById('daftarKeluar').innerHTML=db.keluar.map((k,i)=>`<div class="item">📤 ${k.ket} - Rp${k.jumlah.toLocaleString('id-ID')} - ${k.tgl} ${k.bukti?`<img src="${k.bukti}" class="bukti">`:''} <button class="btn-hapus" onclick="hapusKeluar(${i})">🗑️</button></div>`).join('');
+  let bulanIni = new Date().toISOString().slice(0,7);
+  let bayarBlnIni = db.bayar.filter(b=>b.tgl.startsWith(bulanIni)).length;
+  document.getElementById('rekapSingkat').innerHTML = `<p>Total Transaksi Bulan Ini: <b>${bayarBlnIni}</b></p>`;
+}
+render();
+if('serviceWorker' in navigator){ navigator.serviceWorker.register('sw.js'); }
+</script>
+</body>
+</html>
